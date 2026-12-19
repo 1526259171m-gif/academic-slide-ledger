@@ -1,5 +1,6 @@
 """Compare scientific anchors, actual OOXML, speaker notes and exported PDF."""
 import re
+import json
 import sys
 import shutil
 import tempfile
@@ -315,6 +316,9 @@ def audit(plan,deck,pdf=None):
                         warn.append(["check original wording or data",key])
                     if "image" in obj and not any(o.get("image")==obj["image"] for o in mapped):
                         warn.append(["check original image",key])
+    from inspectors import check_native
+    check_native(p,plan,report)
+    report["files"]["plan_canonical"] = digest(json.dumps(plan,sort_keys=True,ensure_ascii=False).encode("utf-8"))
     return report
 
 if __name__=="__main__":

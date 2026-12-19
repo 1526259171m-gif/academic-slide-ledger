@@ -1,8 +1,55 @@
 # 操作手册
 
+## 快速工作流
+
+在装有下述依赖的环境运行。模板和材料绝对路径以工单为准，所有源文件只读，输出指向新目录。
+
+```sh
+S=/skills/weekly-skill/scripts
+python "$S/deck.py" scan target.pptx template.json
+python "$S/run.py" spec.json pass1 --draft
+python "$S/run.py" spec.json pass2
+```
+
+spec.json 采用下文最小输入格式。脚本接受旧版 plan.json，也支持以下增强项。先用最短可行方案形成交付件，仅为需要的页面启用增强。相对路径始终从运行命令的目录计算。pass1/preflight.json 报告结构风险。pass2 内含编译后的 plan.json、成稿和 PDF、逐页 PNG、总览、run.json 及 records。检查后自行撰写符合原始契约的 result.json。run.py 保留失败现场，不会自动把结果标为合格。若使用外部渲染，运行 `python "$S/run.py" spec.json pass3 --deck revised.pptx --pdf revised.pdf`。用 `--original-render 原稿预览目录` 对比原稿的 page-N.png，逐页对齐时才启用。
+
+### 数字只录一次
+
+下面是可独立解析的示意 spec.json。使用实际版式编号。所有双花括号都从同一条证据读取，避免多处抄写。正式材料要提供真实的 excerpt_file，或人工核对后记录结论。
+
+```json
+{
+  "mode":"create","template":"target.pptx","count":1,"seconds":20,
+  "facts":{"a":{"value":"17%","locator":"教学表 1 甲组","quote":"甲组 17%","context":["甲组"],"visible":true}},
+  "required_evidence":["obs-a"],
+  "slides":[{
+    "page":1,"layout":[0,1],"role":"result","weight":1,
+    "claim":"甲组观察比例为 {{a}}",
+    "claims":[{"id":"obs-a","statement":"甲组观察比例为 {{a}}","locators":["教学表 1 甲组"],"boundary":"未提供分母"}],
+    "bindings":[{"id":"obs-a","name":"observations","terms":["甲组","{{a}}"]}],
+    "items":[{"slot":0,"text":"甲组观察比例为 {{a}}","pt":26}],
+    "flow":{"body_slot":1,"citation":"教学表 1 · 甲组",
+      "panels":[{"name":"observations","table":[["组别","比例"],["甲组","{{a}}"]],"pt":17},
+                {"text":"未提供分母，暂时无法估计精度。","pt":18}]},
+    "must_show":["{{a}}","未提供分母"],"uncertainty_visible":"未提供分母",
+    "notes":"甲组的观察比例为 {{a}}。先核实分母，再讨论估计精度。"
+  }]
+}
+```
+
+- facts 中 value 是原文字面量。quote 只摘录足以绑定分组、时间、条件和结果的最短原句。context 检查同处引文的条件，不自动判断方向。将 `"{{a:number}}"` 放在 chart.series 数值数组里会写入 0.17，格式用 `"format":"0%"`。仅支持普通小数、整数及百分比。科学计数、区间和单位另行精确转换并在 derivations 留公式和原始定位。只有当页面确有该原文字面量时设 visible 为 true。
+- required_evidence 列全量必保留的可见证据 ID。每个 bindings 项以 shape 编号、name 或 slot 选择对象，terms 须在同一文本框或同一行中。若同一段包含多个组别，用一个完整短语防止误配。对图表使用绑定的数据标签或图注，并独立核对原始数据、轴和缓存。claims.locators 对应 sources 或引用的 facts 的 locator。绑定不验证语义蕴含。
+- flow 用尚未填写的 body_slot 或允许的 region 矩形，保留标题、页眉和页脚。panels 接受一至两项，支持纯文本、原生表格、图片、类别图。分栏和上下布局默认比较十组候选，设 orientation 为 columns 或 stack 可限制方向。可提供 gap、ratios、min_w、min_h 和顶层 font_file（本机字体文件，用于估算）。原生图表 gridlines 可按模板开关。若空位不够，会明确提示页号并停止，避免擅自删字或缩字号。字号、换行和图片的最终效果以实际渲染为准。必须直接继承特定占位符时用 items.slot，flow 只利用其几何范围。
+- seconds 在顶层指定总秒数。先扣除逐页明确分配的秒数，将余量按其他页的正 weight 用最大余数法分配到整数秒。每个未分配页至少一秒，单独标注的讲述时间不会改变。检查实际试讲速度。
+- 表格会比较行列与逐格文本，内嵌图表会比较标准 A1 引用的缓存与工作簿。公式只读缓存，须另行重算。对象重叠告警以顶层对象外接矩形估算，不含组内旋转和字形分析。人工核对后可通过页级 intentional_overlaps 指定有意重叠的 ID 对并写入原因。
+
+### 在新目录运行自检
+
+`python scripts/regression.py zh-practice` 生成中文模拟源、模板、spec、正常稿和明确标记的故障稿，检查数值、分组、限定语、时间分配、版面容量和工作簿。只在开发或学习时运行。真实制作时按工单读取实际素材。
+
 ## 环境与复现
 
-作者提供的四个脚本均为 Python 源文件，无需网络服务、个人配置或私有素材。建议 Python 3.10–3.12。测试环境为 Python 3.12、python-pptx 1.0.2、Pillow、lxml 与 XlsxWriter。安装时使用可写虚拟环境。已有兼容环境可直接运行。PDF 提取优先使用可选的 PyMuPDF，再尝试 Poppler 的 pdftotext 或 pypdf。自动导出需要 LibreOffice 的 libreoffice 或 soffice，生成预览需要 pdftoppm 或 PyMuPDF。也可用 PowerPoint 手动导出 PDF 后检查。Office 应用和第三方依赖未随作品分发。
+本作品的八个脚本均为 Python 源文件，无需网络服务、个人配置或私有素材。建议 Python 3.10–3.12。测试环境为 Python 3.12、python-pptx 1.0.2、Pillow、lxml 与 XlsxWriter。安装时使用可写虚拟环境。已有兼容环境可直接运行。PDF 提取优先使用可选的 PyMuPDF，再尝试 Poppler 的 pdftotext 或 pypdf。自动导出需要 LibreOffice 的 libreoffice 或 soffice，生成预览需要 pdftoppm 或 PyMuPDF。也可用 PowerPoint 手动导出 PDF 后检查。Office 应用和第三方依赖未随作品分发。
 
 ```sh
 python -m pip install python-pptx==1.0.2 'pypdf>=4'

@@ -1,9 +1,11 @@
 """Derive review records from the actual deck. Leave contract decisions to the author."""
 from pathlib import Path
+import json
 import sys
 from deck import Presentation, notes, read, save, inventory, digest, need
 
 def records(plan,report,deck,out):
+    need(report["files"].get("plan_canonical")==digest(json.dumps(plan,sort_keys=True,ensure_ascii=False).encode("utf-8")), "plan changed since audit")
     need(report["files"]["deck"]==digest(Path(deck).read_bytes()), "audit is stale")
     dest = Path(out)
     dest.mkdir(exist_ok=True,parents=True)
@@ -15,7 +17,9 @@ def records(plan,report,deck,out):
         r = bypage.get(i,{})
         page = actual[i-1]
         row = {k:r.get(k) for k in ("page","role","claim","seconds","must_show","sources",
-                                   "uncertainty","transition","reason","refs","checks") if k in r}
+                                   "uncertainty","uncertainty_visible","bindings","transition","reason","refs","checks",
+                                   "claims","layout_decision","derivations","preservation") if k in r}
+        row["verified_locations"] = [v for v in report.get("evidence_bindings",[]) if v["page"]==i]
         row["page"] = i
         row["layout_part"] = page["layout_part"]
         row["notes"] = notes(sl)

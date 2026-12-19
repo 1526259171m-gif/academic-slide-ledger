@@ -1,4 +1,4 @@
-"""Academic Slide Ledger 2.0 | inspect, build and surgically revise PPTX."""
+"""Academic Slide Ledger 3.0 | inspect, build and surgically revise PPTX."""
 import collections.abc
 import hashlib
 import json
@@ -12,7 +12,7 @@ from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.enum.shapes import MSO_SHAPE_TYPE
-from pptx.enum.text import MSO_AUTO_SIZE
+from pptx.enum.text import MSO_AUTO_SIZE, MSO_ANCHOR
 from pptx.util import Pt
 from pptx.oxml.ns import qn
 
@@ -153,6 +153,7 @@ def write_table(sl, rect, data, pt):
         for j,val in enumerate(row):
             c = s.table.cell(i,j)
             c.text = str(val)
+            c.vertical_anchor = MSO_ANCHOR.MIDDLE
             for para in c.text_frame.paragraphs:
                 para.font.size = Pt(pt)
                 if i==0:
@@ -182,6 +183,8 @@ def write_chart(sl, rect, data, pt):
         chart.chart_title.text_frame.text = data["title"]
     if kind != "pie":
         axis = chart.value_axis
+        if "gridlines" in data:
+            axis.has_major_gridlines = data["gridlines"]
         if "min" in data:
             axis.minimum_scale = data["min"]
         if "max" in data:
@@ -228,6 +231,8 @@ def fill(sl, item, original):
     if "text" in d:
         s = sl.shapes.add_textbox(*rect)
         write_text(s.text_frame,d["text"],d.get("pt",18),True)
+        if d.get("center_y"):
+            s.text_frame.vertical_anchor=MSO_ANCHOR.MIDDLE
     elif "image" in d:
         x,y,w,h = rect
         s = sl.shapes.add_picture(d["image"],x,y)
